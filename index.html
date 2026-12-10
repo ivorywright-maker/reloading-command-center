@@ -41,6 +41,10 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:
 a.k{display:block;color:inherit;text-decoration:none}a.k:hover{background:#262d34}a.k:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
 .k .dl{display:inline-block;font:700 11px Barlow,sans-serif;background:#ff5a6e;color:#15181b;border-radius:3px;padding:1px 6px;margin-left:6px;vertical-align:2px}
 .knote{grid-column:1/-1;margin:0;font-size:13px;color:#b9c1c8}
+.k3{list-style:none;margin:10px 0 0;padding:8px 0 0;border-top:1px solid rgba(128,128,128,.25);display:grid;gap:5px}
+.k3 li{font-size:13px;line-height:1.35;color:#b9c1c8}
+.k3 em{font-style:normal;font-weight:700;opacity:.6;margin-right:6px}
+.k3 strong{font-weight:700;color:#fff;margin-right:4px}
 .press{margin:0;display:flex;flex-direction:column;gap:10px}
 .press svg{width:100%;height:auto;display:block}
 .press svg .stn{cursor:pointer;outline:none}
@@ -430,6 +434,7 @@ const K=[
 {s:'dillon',g:'Videos',t:'Ultimate Reloader: Mr. Bullet Feeder on the XL-750',b:'Station layout with powder check and bullet drop, 9mm to .45 change. 2020.',st:'CURRENT',src:['urMBF']},
 {s:'dillon',g:'Videos',t:'Ultimate Reloader: Dillon’s own bullet feeder',b:'Install on the XL750, load 9mm, change to .45.',st:'CURRENT',src:['urDBF']},
 // 9 CHANGELOG
+{s:'log',t:'Dec 10, 2026 · v16 top 3 deals',b:'Each homepage deal card (primers, powder, bullets, brass) now lists the three lowest in-stock prices instead of only the cheapest, with package size where it is not 1,000 and a DEAL tag on any that qualify.'},
 {s:'log',t:'Dec 10, 2026 · v15 prices and news refresh',b:'Supply prices updated from the Dec 7 and Dec 10 checks: 36 listings, hazmat fees by retailer, and price history. New lows: Accurate No. 5 at $36.35/lb and Winchester 231 at $37.41/lb (Drifters Gear, 8 lb); Berry’s 115 gr plated RN at $79.85 per 1,000; washed 9mm brass at $55 per 1,000. Reloading news adds 12 headlines through Dec 8, including Powder Valley’s 12 Days of Christmas giveaway and the Longshot Forge powder system.'},
 {s:'log',t:'Dec 6, 2026 · v14 What the shooters run + Reloading news',b:'New tab: USPSA Nationals equipment surveys 2018–2024 by division (bullet weight, type and maker, primer, press, handload share), with Frankford Arsenal highlighted. New tab: reloading news gathered on the Monday and Thursday check, filterable to X-10, Dillon, 9mm and primers. Both are featured on the homepage.',st:'CURRENT',src:[]},
 {s:'log',t:'Dec 6, 2026 · v13 Dillon video library',b:'Video library for the Dillon presses now lists all 29 official Dillon XL750 videos (getting started, adjustments and troubleshooting, maintenance, assembly) with lengths and links, plus 17 Ultimate Reloader videos for the XL750 and XL650 with dates and ages. Safety-related videos are tagged.',st:'CURRENT',src:['dRes']},
@@ -856,15 +861,19 @@ $('tabs').addEventListener('click',e=>{const a=e.target.closest('a');if(a&&locat
 const SCATS=[['primer','Small pistol primers','per 1,000'],['powder','Pistol powder','per lb'],['bullet','9mm bullets','per 1,000'],['brass','9mm brass','per 1,000']];
 const supItems=()=>SUP&&Array.isArray(SUP.items)?SUP.items.filter(i=>i&&typeof i==='object'):[];
 const nOk=v=>typeof v==='number'&&isFinite(v);
-const lowOf=c=>supItems().filter(i=>i.cat===c&&nOk(i.unit)&&!/out of stock/i.test(String(i.stock||''))).sort((a,b)=>a.unit-b.unit)[0];
+const topOf=(c,n)=>supItems().filter(i=>i.cat===c&&nOk(i.unit)&&!/out of stock/i.test(String(i.stock||''))).sort((a,b)=>a.unit-b.unit).slice(0,n);
+const lowOf=c=>topOf(c,1)[0];
 const linkOr=(u,t)=>/^https:\/\//.test(String(u||''))?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
 
 function drawDeals(){
  const el=$('kpi');if(!el)return;
  if(!SUP){el.innerHTML=`<div class="k"><b>…</b><span>${esc(SUPSTATE)}</span></div>`;return}
- const cards=SCATS.map(([c,n,u])=>{const l=lowOf(c);if(!l)return '';const deal=supItems().some(i=>i.cat===c&&i.deal&&i.unit===l.unit);return `<a class="k${deal?' deal':''}" href="#supplies"><span>${esc(n)} · ${esc(u)}${deal?'<span class="dl">DEAL</span>':''}</span><b>${money(l.unit)}</b><span>${esc(l.name||'')} at ${esc(l.retailer||'')}</span></a>`}).join('');
+ const sz=i=>i.size&&i.size!=='1,000'?' ('+esc(i.size)+')':'';
+ const cards=SCATS.map(([c,n,u])=>{const t=topOf(c,3);if(!t.length)return '';const l=t[0];const deal=!!l.deal;
+  const more=t.slice(1).map((i,k)=>`<li><em>${k+2}</em><strong>${money(i.unit)}</strong> ${esc(i.name||'')}${sz(i)} · ${esc(i.retailer||'')}${i.deal?'<span class="dl">DEAL</span>':''}</li>`).join('');
+  return `<a class="k${deal?' deal':''}" href="#supplies"><span>${esc(n)} · ${esc(u)}${deal?'<span class="dl">DEAL</span>':''}</span><b>${money(l.unit)}</b><span>${esc(l.name||'')}${sz(l)} at ${esc(l.retailer||'')}</span>${more?`<ol class="k3">${more}</ol>`:''}</a>`}).join('');
  const hz=Array.isArray(SUP.hazmat)&&SUP.hazmat[0]?SUP.hazmat[0]:null;
- el.innerHTML=(cards||`<div class="k"><b>—</b><span>No deals saved yet</span></div>`)+`<p class="knote">Lowest reloading prices, checked ${esc(fmt(String(SUP.checked||'')))}${SUP.next?' · next check '+esc(SUP.next):''}${hz?' · hazmat about '+esc(hz.fee)+' per order at '+esc(hz.retailer):''}. Tap a card for every price.</p>`;
+ el.innerHTML=(cards||`<div class="k"><b>—</b><span>No deals saved yet</span></div>`)+`<p class="knote">Three lowest in-stock prices for each, checked ${esc(fmt(String(SUP.checked||'')))}${SUP.next?' · next check '+esc(SUP.next):''}${hz?' · hazmat about '+esc(hz.fee)+' per order at '+esc(hz.retailer):''}. Tap a card for every price.</p>`;
 }
 function renderSupplies(){
  if(!SUP)return `<div class="empty">${esc(SUPSTATE)}</div>`;
@@ -1232,6 +1241,7 @@ html{scroll-padding-top:90px}
 a.k:hover{background:#eef0f2}
 .k b{color:var(--ink)}.k span{color:var(--mute)}
 .k.deal{border-left-color:var(--red)}.k.deal b{color:var(--red)}
+.k3 li{color:var(--mute)}.k3 strong{color:var(--ink)}
 .k .dl{background:var(--red);color:#fff}
 .knote{color:var(--mute)}
 .press{background:#1b2025;border-radius:14px;padding:16px;color:#eef0f1}
